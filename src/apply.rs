@@ -1,11 +1,13 @@
 //! Deletes the folders that qualify.
 
-use crate::plan::{Folder, Plan, Status, assess, used_paths};
+use crate::plan::{Folder, Plan, Status, assess, readable, used_paths};
 use jiff::Timestamp;
 use serde::Serialize;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+
+const GONE: &str = "already gone";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -18,6 +20,7 @@ pub enum OutcomeStatus {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
+    #[serde(serialize_with = "readable")]
     pub path: PathBuf,
     pub status: OutcomeStatus,
     pub reason: Option<String>,
@@ -41,14 +44,19 @@ pub fn apply(plan: &Plan, paths: &[PathBuf]) -> Vec<Outcome> {
 
 fn delete_path(plan: &Plan, path: &Path) -> Outcome {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.into());
-    match plan.folders.iter().find(|folder| folder.path == canonical) {
-        Some(folder) => delete(folder, plan.cutoff),
-        None => Outcome {
-            path: path.into(),
-            status: OutcomeStatus::Failed,
-            reason: Some("not a folder this tool looks after".into()),
-            size_bytes: 0,
-        },
+    if let Some(folder) = plan.folders.iter().find(|folder| folder.path == canonical) {
+        return delete(folder, plan.cutoff);
+    }
+    let (status, reason) = if path.symlink_metadata().is_ok() {
+        (OutcomeStatus::Failed, "not a folder this tool looks after")
+    } else {
+        (OutcomeStatus::Skipped, GONE)
+    };
+    Outcome {
+        path: path.into(),
+        status,
+        reason: Some(reason.into()),
+        size_bytes: 0,
     }
 }
 
@@ -75,7 +83,7 @@ fn delete(planned: &Folder, cutoff: Timestamp) -> Outcome {
         Status::Candidate => match fs::remove_dir_all(&folder.path) {
             Ok(()) => (OutcomeStatus::Deleted, None),
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                (OutcomeStatus::Skipped, Some("already gone".into()))
+                (OutcomeStatus::Skipped, Some(GONE.into()))
             }
             Err(error) => (OutcomeStatus::Failed, Some(error.to_string())),
         },
@@ -114,6 +122,6 @@ mod tests {
     fn a_folder_that_is_gone_is_no_failure() {
         let outcome = delete(&planned("/does/not/exist".into()), Timestamp::now());
         assert_eq!(outcome.status, OutcomeStatus::Skipped);
-        assert_eq!(outcome.reason.as_deref(), Some("already gone"));
+        assert_eq!(outcome.reason.as_deref(), Some(GONE));
     }
 }
