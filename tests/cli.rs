@@ -229,14 +229,11 @@ fn keeps_temporary_folders_with_unsaved_work() {
 
 /// Pushes every branch to a new repository outside of the searched folders.
 fn push(repository: &Path) {
-    let remote = TempDir::new().unwrap().keep();
-    git(&remote, &["init", "--quiet", "--bare"]);
-    git(
-        repository,
-        &["remote", "add", "origin", remote.to_str().unwrap()],
-    );
+    let remote = TempDir::new().unwrap();
+    git(remote.path(), &["init", "--quiet", "--bare"]);
+    let url = remote.path().to_str().unwrap();
+    git(repository, &["remote", "add", "origin", url]);
     git(repository, &["push", "--quiet", "--all", "origin"]);
-    fs::remove_dir_all(remote).unwrap();
 }
 
 #[test]
@@ -392,6 +389,20 @@ fn stops_when_a_given_folder_does_not_exist() {
     assert_eq!(home.run(&["plan", "--code-dir", "/does/not/exist"]).0, 2);
 }
 
+#[test]
+fn stops_when_git_cannot_run() {
+    let home = Home::new();
+    home.project("Work/demo");
+    let output = Command::new(env!("CARGO_BIN_EXE_agent-cleanup"))
+        .args(["plan", "--scratch-dir"])
+        .arg(home.root.join(".cache/agent-tmp"))
+        .env("HOME", &home.root)
+        .env("PATH", "")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
@@ -403,14 +414,15 @@ proptest! {
         let home = Home::new();
         let root = home.root.join(".cache/agent-tmp");
         for (i, files) in folders.iter().enumerate() {
-            for (j, (depth, _)) in files.iter().enumerate() {
-                home.write(&format!(".cache/agent-tmp/{i}/{}{j}", "deep/".repeat(*depth)));
-            }
+            let paths: Vec<PathBuf> = (files.iter().enumerate())
+                .map(|(j, (depth, _))| {
+                    home.write(&format!(".cache/agent-tmp/{i}/{}{j}", "deep/".repeat(*depth)))
+                })
+                .collect();
             age(&root.join(i.to_string()), 1000 * HOUR);
-            for (j, (depth, hours)) in files.iter().enumerate() {
+            for (path, (_, hours)) in paths.iter().zip(files) {
                 // Half an hour away from the cutoff, so the run time doesn't matter
-                let file = root.join(format!("{i}/{}{j}", "deep/".repeat(*depth)));
-                age(&file, hours * HOUR + HOUR / 2);
+                age(path, hours * HOUR + HOUR / 2);
             }
         }
 
