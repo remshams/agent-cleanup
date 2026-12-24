@@ -56,7 +56,7 @@ impl SelectionArgs {
             cutoff: Timestamp::now() - self.older_than,
             code_dirs: folders(
                 self.code_dirs,
-                [
+                &[
                     home.join("Work"),
                     home.join("coding"),
                     home.join(".t3/worktrees"),
@@ -64,7 +64,7 @@ impl SelectionArgs {
             )?,
             scratch_dirs: folders(
                 self.scratch_dirs,
-                [
+                &[
                     PathBuf::from(format!("/tmp/claude-{user}")),
                     home.join(".cache/agent-tmp"),
                 ],
@@ -75,7 +75,7 @@ impl SelectionArgs {
 
 /// The given folders, which must exist, or the defaults that do. Canonical, so
 /// they compare with the paths of processes: /tmp is a link on macOS.
-fn folders<const N: usize>(given: Vec<PathBuf>, defaults: [PathBuf; N]) -> Result<Vec<PathBuf>> {
+fn folders(given: Vec<PathBuf>, defaults: &[PathBuf]) -> Result<Vec<PathBuf>> {
     if given.is_empty() {
         return Ok(defaults
             .iter()
