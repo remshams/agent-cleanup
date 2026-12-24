@@ -10,8 +10,8 @@ The [README](README.md) describes the rules. Update it and the
 | --- | --- |
 | `cli` | Arguments and default folders |
 | `find` | Finds build output and temporary folders |
-| `scan` | Reads age, size and repositories of one folder |
-| `git` | Read-only git commands |
+| `scan` | Reads the age and size of one folder and looks for repositories |
+| `git` | Asks git whether it ignores a folder |
 | `plan` | Decides what happens to each folder |
 | `apply` | The only module that deletes |
 
@@ -19,7 +19,10 @@ The [README](README.md) describes the rules. Update it and the
 
 - Keep the tool small. Handle realistic failures only.
 - When a check fails or can't run, the folder stays.
-- Looking at a folder must not change it, or it looks used the next time.
+- Never run git or anything else in a temporary folder. Its content can come from
+  anywhere.
+- Tests can't create old files, because no program can set the status change time.
+  They use `--older-than 0h`, and a change in the future for a recent file.
 - Tests must never touch the real folders. Use `Home` in `tests/cli.rs`.
 - Run `scripts/check.sh` before you commit. When you change rules or tests, run
   `scripts/check.sh --mutants` too. There is no CI.

@@ -10,7 +10,8 @@ Deletes what coding agents leave on the disk outside of worktrees:
 - **Temporary folders**: the folders in `/tmp/claude-<user id>` and
   `~/.cache/agent-tmp`.
 
-A folder qualifies when nothing in it changed for 4 days.
+A folder qualifies when nothing in it changed for 4 days. A new copy of old files
+counts as a change.
 
 ## Usage
 
@@ -28,9 +29,10 @@ folder. It exits 1 if a deletion failed and 2 if the tool could not run.
 `skipped` folders are old, but stay, and there is no option to force them:
 
 - A running process has its program or its working folder in them.
-- A temporary folder contains a git repository with uncommitted changes, a
-  stash or commits that are on no remote, or a linked worktree or submodule.
-- They could not be read, or git could not check a repository in them.
+- They contain a git repository, worktree or submodule, except for dependencies
+  that SwiftPM downloaded. The tool doesn't check whether its work is saved,
+  because git can run programs that the config of an unpacked repository names.
+- They could not be read.
 
 `sizeBytes` is the space the files take. The disk can gain less, because btrfs
 and APFS share blocks between copies.
