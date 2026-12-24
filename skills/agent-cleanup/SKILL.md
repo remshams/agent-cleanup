@@ -17,9 +17,8 @@ with them.
 
 1. Note the free space with `df -h ~`, then run the three previews.
 2. Show the user the number of folders and the size for each part, and the
-   skipped folders with their reasons. Say that `t3-worktree-cleanup` also deletes
-   uncommitted changes in T3 worktrees and the local branches. Check the
-   candidates with `git status` and name the ones that have changes.
+   skipped folders with their reasons. For the worktrees, follow the
+   `t3-worktree-cleanup` skill on what to show, confirm and report.
 3. Ask which parts to delete. If the user already told you to delete without
    asking, continue.
 4. Run the delete commands with the same options as the previews. Pass paths to
