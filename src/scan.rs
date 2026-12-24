@@ -72,15 +72,15 @@ fn is_repository(path: &Path) -> bool {
             && path.join("refs").is_dir())
 }
 
-/// Whether the repository `path` is a dependency that SwiftPM downloaded to
-/// `<build folder>/checkouts/<name>/.git` or `<build folder>/repositories/<name>`.
+/// Whether the repository `path` belongs to a dependency that SwiftPM downloaded
+/// to `<build folder>/checkouts` or `<build folder>/repositories`.
 fn is_swiftpm_download(path: &Path) -> bool {
     let is_download = |folder: &Path| {
         (folder.ends_with("checkouts") || folder.ends_with("repositories"))
             && (folder.with_file_name("workspace-state.json").is_file()
                 || folder.iter().any(|name| name == ".build"))
     };
-    path.ancestors().skip(1).take(2).any(is_download)
+    path.ancestors().skip(1).any(is_download)
 }
 
 #[cfg(test)]
