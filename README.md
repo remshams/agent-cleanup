@@ -29,8 +29,8 @@ folder. It exits 1 if a deletion failed and 2 if the tool could not run.
 
 - A running process has its program or its working folder in them.
 - A temporary folder contains a git repository with uncommitted changes, a
-  stash or commits that are on no remote, or a linked worktree.
-- They could not be read or checked.
+  stash or commits that are on no remote, or a linked worktree or submodule.
+- They could not be read, or git could not check a repository in them.
 
 `sizeBytes` is the space the files take. The disk can gain less, because btrfs
 and APFS share blocks between copies.
