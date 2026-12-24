@@ -47,7 +47,7 @@ pub struct Folder {
     pub size_bytes: u64,
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct Total {
     pub folders: usize,
     pub bytes: u64,
@@ -150,7 +150,7 @@ fn reason_to_keep(
         let reason = if git.is_dir() {
             git::unsaved_work(repository)?
         } else {
-            Some("a linked worktree, which t3-worktree-cleanup handles")
+            Some("a linked worktree or a submodule")
         };
         if let Some(reason) = reason {
             return Ok(Some(format!("{}: {reason}", repository.display())));
