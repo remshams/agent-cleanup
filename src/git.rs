@@ -22,8 +22,12 @@ fn git(folder: &Path, args: &[&str]) -> Result<Output> {
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
-        // The repository's config could name a program here that git runs.
-        .args(["-c", "core.fsmonitor=false", "-C"])
+        // A repository can come from anywhere, and its config can name programs.
+        // Git would run one to fetch a missing file and one to look for changes,
+        // also from the config of a bare repository inside a clone.
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .args(["-c", "core.fsmonitor=false"])
+        .args(["-c", "safe.bareRepository=explicit", "-C"])
         .arg(folder)
         .args(args)
         .output()
