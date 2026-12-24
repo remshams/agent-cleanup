@@ -25,7 +25,7 @@ pub fn build_output(root: &Path) -> Result<Vec<PathBuf>> {
 
 /// Whether `path` is named like build output and sits next to a manifest of the
 /// tool that writes it. The time-tracker scripts put `.build` beside Cargo.toml.
-pub fn is_build_folder(path: &Path) -> bool {
+fn is_build_folder(path: &Path) -> bool {
     (path.ends_with("target") || path.ends_with(".build"))
         && ["Cargo.toml", "Package.swift"]
             .iter()
