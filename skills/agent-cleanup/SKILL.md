@@ -18,7 +18,8 @@ with them.
 1. Note the free space with `df -h ~`, then run the three previews.
 2. Show the user the number of folders and the size for each part, and the
    skipped folders with their reasons. For the worktrees, follow the
-   `t3-worktree-cleanup` skill on what to show, confirm and report.
+   `t3-worktree-cleanup` skill on what to show, confirm and report. If you don't have
+   that skill, leave the worktrees out and say so.
 3. Ask which parts to delete. If the user already told you to delete without
    asking, continue.
 4. Run the delete commands with the same options as the previews. Pass paths to
