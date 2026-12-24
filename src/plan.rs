@@ -1,7 +1,7 @@
 //! Decides which folders may be deleted.
 
+use crate::find;
 use crate::scan::Scan;
-use crate::{find, git};
 use anyhow::{Context, Result};
 use jiff::Timestamp;
 use serde::Serialize;
@@ -111,16 +111,16 @@ impl Plan {
     }
 }
 
-fn assess(path: PathBuf, kind: Kind, cutoff: Timestamp, used: &[PathBuf]) -> Folder {
+/// Checks one folder. `used` are the paths that processes use.
+pub fn assess(path: PathBuf, kind: Kind, cutoff: Timestamp, used: &[PathBuf]) -> Folder {
     let scan = Scan::of(&path);
     let (status, reason) = match &scan {
-        Ok(scan) if scan.last_change > cutoff => (Status::Recent, None),
-        Ok(scan) => match reason_to_keep(&path, kind, scan, used) {
-            Ok(None) => (Status::Candidate, None),
-            Ok(reason) => (Status::Skipped, reason),
-            Err(error) => (Status::Skipped, Some(format!("{error:#}"))),
-        },
         Err(error) => (Status::Skipped, Some(format!("{error:#}"))),
+        Ok(scan) if scan.last_change > cutoff => (Status::Recent, None),
+        Ok(scan) => match reason_to_keep(&path, scan, used) {
+            None => (Status::Candidate, None),
+            reason => (Status::Skipped, reason),
+        },
     };
     let scan = scan.ok();
     Folder {
@@ -133,34 +133,19 @@ fn assess(path: PathBuf, kind: Kind, cutoff: Timestamp, used: &[PathBuf]) -> Fol
     }
 }
 
-fn reason_to_keep(
-    path: &Path,
-    kind: Kind,
-    scan: &Scan,
-    used: &[PathBuf],
-) -> Result<Option<String>> {
+fn reason_to_keep(path: &Path, scan: &Scan, used: &[PathBuf]) -> Option<String> {
     if used.iter().any(|used| used.starts_with(path)) {
-        return Ok(Some("a running process uses it".into()));
+        return Some("a running process uses it".into());
     }
-    if kind == Kind::Build {
-        return Ok(None);
-    }
-    for git in &scan.git {
-        let repository = git.parent().unwrap_or(path);
-        let reason = if git.is_dir() {
-            git::unsaved_work(repository)?
-        } else {
-            Some("a linked worktree or a submodule")
-        };
-        if let Some(reason) = reason {
-            return Ok(Some(format!("{}: {reason}", repository.display())));
-        }
-    }
-    Ok(None)
+    let repository = scan.repository.as_ref()?;
+    Some(format!(
+        "contains a git repository: {}",
+        repository.display()
+    ))
 }
 
 /// The program and the working folder of every process of this user.
-fn used_paths() -> Result<Vec<PathBuf>> {
+pub fn used_paths() -> Result<Vec<PathBuf>> {
     let mut system = System::new().context("cannot list processes")?;
     let details = ProcessRefreshKind::nothing()
         .with_exe(UpdateKind::Always)
