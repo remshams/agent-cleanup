@@ -7,7 +7,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-const GONE: &str = "already gone";
+const MISSING: &str = "does not exist";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -50,7 +50,7 @@ fn delete_path(plan: &Plan, path: &Path) -> Outcome {
     let (status, reason) = if path.symlink_metadata().is_ok() {
         (OutcomeStatus::Failed, "not a folder this tool looks after")
     } else {
-        (OutcomeStatus::Skipped, GONE)
+        (OutcomeStatus::Skipped, MISSING)
     };
     Outcome {
         path: path.into(),
@@ -83,7 +83,7 @@ fn delete(planned: &Folder, cutoff: Timestamp) -> Outcome {
         Status::Candidate => match fs::remove_dir_all(&folder.path) {
             Ok(()) => (OutcomeStatus::Deleted, None),
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                (OutcomeStatus::Skipped, Some(GONE.into()))
+                (OutcomeStatus::Skipped, Some(MISSING.into()))
             }
             Err(error) => (OutcomeStatus::Failed, Some(error.to_string())),
         },
@@ -122,6 +122,6 @@ mod tests {
     fn a_folder_that_is_gone_is_no_failure() {
         let outcome = delete(&planned("/does/not/exist".into()), Timestamp::now());
         assert_eq!(outcome.status, OutcomeStatus::Skipped);
-        assert_eq!(outcome.reason.as_deref(), Some(GONE));
+        assert_eq!(outcome.reason.as_deref(), Some(MISSING));
     }
 }
