@@ -1,0 +1,2 @@
+# These mutants make the search run forever.
+exclude_re = ["replace subfolders -> .* with Ok\\(vec!\\[Default"]
