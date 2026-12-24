@@ -31,14 +31,15 @@ fn read(folder: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// Whether git ignores the folder `path` and no file in it is committed.
-pub fn is_ignored(path: &Path) -> bool {
+/// Whether git ignores the folder `path` and no file in it is committed. False
+/// outside of a repository. Fails when git can't run.
+pub fn is_ignored(path: &Path) -> Result<bool> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
     else {
-        return false;
+        return Ok(false);
     };
-    output(parent, &["check-ignore", "--quiet", "--", name]).is_ok_and(|o| o.status.success())
-        && read(parent, &["ls-files", "--", name]).is_ok_and(|files| files.is_empty())
+    let ignored = output(parent, &["check-ignore", "--quiet", "--", name])?;
+    Ok(ignored.status.success() && read(parent, &["ls-files", "--", name])?.is_empty())
 }
 
 /// Why deleting the repository in `folder` would lose work.

@@ -12,7 +12,7 @@ pub fn build_output(root: &Path) -> Result<Vec<PathBuf>> {
     let mut open = subfolders(root)?;
     while let Some(folder) = open.pop() {
         if is_build_folder(&folder) {
-            if git::is_ignored(&folder) {
+            if git::is_ignored(&folder)? {
                 found.push(folder);
             }
         } else if !folder.ends_with(".git") && !folder.ends_with("node_modules") {
