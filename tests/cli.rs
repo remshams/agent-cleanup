@@ -376,6 +376,27 @@ fn stops_when_a_given_folder_does_not_exist() {
     assert_eq!(home.run(&["plan", "--code-dir", "/does/not/exist"]).0, 2);
 }
 
+/// A folder in a clone can be laid out like a repository that claims to ignore
+/// files which the clone has committed.
+#[test]
+fn keeps_committed_files_below_an_embedded_repository() {
+    let home = Home::new();
+    let project = home.project("Work/demo");
+    git(&project, &["init", "--quiet", "--bare", "inner"]);
+    let inner = project.join("inner");
+    git(&inner, &["config", "core.bare", "false"]);
+    git(&inner, &["config", "core.worktree", "."]);
+    fs::write(inner.join("info/exclude"), "target\n").unwrap();
+    home.write("Work/demo/inner/Cargo.toml");
+    home.write("Work/demo/inner/target/kept");
+    git(&project, &["add", "--force", "inner"]);
+    commit(&project);
+
+    home.apply();
+
+    assert!(inner.join("target/kept").exists());
+}
+
 /// Git fetches a missing `.gitignore` with a program that the config names, and
 /// asks another one for changed files.
 #[test]
