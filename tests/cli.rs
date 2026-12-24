@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 use serde_json::Value;
 use std::fs::{self, File};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -218,6 +219,14 @@ fn keeps_folders_with_a_repository() {
 }
 
 #[test]
+fn a_folder_that_only_resembles_a_repository_is_none() {
+    let home = Home::new();
+    home.write(".cache/agent-tmp/task/one/HEAD");
+    home.write(".cache/agent-tmp/task/two/refs/file");
+    assert_eq!(home.only().0, "candidate");
+}
+
+#[test]
 fn keeps_build_output_with_a_worktree_in_it() {
     let home = Home::new();
     let project = home.project("Work/demo");
@@ -233,6 +242,8 @@ fn deletes_dependencies_that_swiftpm_downloaded() {
     let project = home.project("Work/demo");
     fs::remove_dir_all(project.join("target")).unwrap();
     home.project("Work/demo/.build/style/checkouts/dependency");
+    // A submodule of the dependency
+    home.project("Work/demo/.build/style/checkouts/dependency/deep/module");
     let mirrors = project.join(".build/cache/repositories");
     fs::create_dir_all(&mirrors).unwrap();
     git(&mirrors, &["init", "--quiet", "--bare", "dependency"]);
@@ -332,13 +343,14 @@ fn deletes_only_the_given_folders() {
         &folder(&old),
         &folder(&recent),
         home.root.join("Work").to_str().unwrap(),
+        "/does/not/exist",
     ]);
 
     assert_eq!(code, 1);
     let status = |i: usize| outcomes[i]["status"].as_str().unwrap();
     assert_eq!(
-        (status(0), status(1), status(2)),
-        ("deleted", "skipped", "failed")
+        (status(0), status(1), status(2), status(3)),
+        ("deleted", "skipped", "failed", "skipped")
     );
     assert!(!old.exists() && other.exists() && recent.exists());
     assert!(home.root.join("Work").exists());
@@ -362,6 +374,64 @@ fn counts_hard_links_once() {
 fn stops_when_a_given_folder_does_not_exist() {
     let home = Home::new();
     assert_eq!(home.run(&["plan", "--code-dir", "/does/not/exist"]).0, 2);
+}
+
+/// Git fetches a missing `.gitignore` with a program that the config names, and
+/// asks another one for changed files.
+#[test]
+fn never_runs_programs_that_a_repository_names() {
+    for bare in [false, true] {
+        let home = Home::new();
+        let project = home.project("Work/demo");
+        let marker = home.root.join("marker");
+        let program = format!("touch {}; false", marker.display());
+        let missing = format!("100644,{},.gitignore", "1".repeat(40));
+        for args in [
+            ["config", "core.repositoryFormatVersion", "1"],
+            ["config", "extensions.partialClone", "origin"],
+            ["config", "remote.origin.url", home.root.to_str().unwrap()],
+            ["config", "remote.origin.promisor", "true"],
+            ["config", "remote.origin.uploadpack", &program],
+            ["update-index", "--cacheinfo", &missing],
+            ["update-index", "--skip-worktree", ".gitignore"],
+            ["config", "core.fsmonitor", &program],
+        ] {
+            git(&project, &args);
+        }
+        fs::remove_file(&marker).unwrap_or_default();
+        fs::remove_file(project.join(".gitignore")).unwrap();
+        if bare {
+            // A clone can contain a folder like this. Its config comes with it.
+            git(&project, &["config", "core.bare", "false"]);
+            git(&project, &["config", "core.worktree", "."]);
+            for entry in fs::read_dir(project.join(".git")).unwrap() {
+                let entry = entry.unwrap();
+                fs::rename(entry.path(), project.join(entry.file_name())).unwrap();
+            }
+            fs::remove_dir(project.join(".git")).unwrap();
+        }
+
+        home.run(&["plan"]);
+
+        assert!(!marker.exists(), "bare: {bare}");
+    }
+}
+
+#[test]
+fn reports_names_that_are_not_utf8() {
+    let home = Home::new();
+    let name = std::ffi::OsStr::from_bytes(b"name\xff");
+    // macOS doesn't allow such names
+    if fs::create_dir(home.root.join(".cache/agent-tmp").join(name)).is_ok() {
+        let (code, outcomes) = home.apply();
+        assert_eq!(code, 0);
+        assert!(
+            outcomes[0]["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("name\u{fffd}")
+        );
+    }
 }
 
 #[test]
