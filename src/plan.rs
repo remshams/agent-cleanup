@@ -4,7 +4,7 @@ use crate::find;
 use crate::scan::Scan;
 use anyhow::{Context, Result};
 use jiff::Timestamp;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use std::path::{Path, PathBuf};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
@@ -38,6 +38,7 @@ pub enum Status {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Folder {
+    #[serde(serialize_with = "readable")]
     pub path: PathBuf,
     pub kind: Kind,
     pub status: Status,
@@ -62,6 +63,11 @@ pub struct Plan {
     pub recent: Total,
     /// Largest first. Printed without the recent ones.
     pub folders: Vec<Folder>,
+}
+
+/// Prints a path even when its name is not UTF-8.
+pub fn readable<S: Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(&path.display())
 }
 
 impl Plan {
