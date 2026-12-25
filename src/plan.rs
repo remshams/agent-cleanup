@@ -157,13 +157,32 @@ pub fn used_paths() -> Result<Vec<PathBuf>> {
         .with_exe(UpdateKind::Always)
         .with_cwd(UpdateKind::Always);
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, details);
-    Ok(system
-        .processes()
-        .values()
-        .flat_map(|process| [process.exe(), process.cwd()])
-        .flatten()
-        .map(PathBuf::from)
-        .collect())
+    let mut used = Vec::new();
+    for process in system.processes().values() {
+        used.extend(process.exe().map(PathBuf::from));
+        used.extend(process.cwd().map(PathBuf::from));
+        #[cfg(target_os = "macos")]
+        used.extend(real_program(process.pid().as_u32()));
+    }
+    Ok(used)
+}
+
+/// The absolute path of a program. On macOS `Process::exe` returns the path it was
+/// started with, which can be relative, as with `cargo run`, or contain links.
+#[cfg(target_os = "macos")]
+fn real_program(pid: u32) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: the buffer is as long as the size passed with it.
+    let length = unsafe {
+        libc::proc_pidpath(
+            pid as libc::c_int,
+            path.as_mut_ptr().cast(),
+            path.len() as u32,
+        )
+    };
+    path.truncate(usize::try_from(length).ok().filter(|length| *length > 0)?);
+    Some(std::ffi::OsString::from_vec(path).into())
 }
 
 #[cfg(test)]
