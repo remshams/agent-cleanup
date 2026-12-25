@@ -260,7 +260,18 @@ fn keeps_folders_that_a_process_uses() {
     let home = Home::new();
     let project = home.project("Work/demo");
     let program = project.join("target/debug/sleep");
-    fs::copy("/bin/sleep", &program).unwrap();
+    // Not a copy of /bin/sleep, because macOS kills copies of its own programs
+    let source = home.root.join("sleep.rs");
+    fs::write(
+        &source,
+        "fn main() { std::thread::sleep(std::time::Duration::from_secs(60)) }",
+    )
+    .unwrap();
+    let compiled = Command::new("rustc")
+        .arg("-o")
+        .args([&program, &source])
+        .status();
+    assert!(compiled.unwrap().success());
     let folder = home.root.join(".cache/agent-tmp/task/inside");
     fs::create_dir_all(&folder).unwrap();
     let start = |program: &Path, folder: &Path| {
@@ -268,7 +279,8 @@ fn keeps_folders_that_a_process_uses() {
         command.arg("60").current_dir(folder).spawn().unwrap()
     };
     let mut processes = [
-        start(&program, Path::new("/")),
+        // A relative path, as with `cargo run`
+        start(Path::new("target/debug/sleep"), &project),
         start(Path::new("sleep"), &folder),
     ];
 
