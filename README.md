@@ -45,3 +45,7 @@ and APFS share blocks between copies.
   agents should put temporary files in `~/.cache/agent-tmp`.
 
 The [agent skill](skills/agent-cleanup/SKILL.md) runs all three tools in order.
+
+## License
+
+[MIT](LICENSE)
