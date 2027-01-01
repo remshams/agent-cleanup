@@ -1,6 +1,6 @@
 ---
 name: agent-cleanup
-description: Free disk space on a development machine by deleting inactive T3 worktrees, old build output, temporary agent folders and unused tool versions. Use when the user asks to free disk space, clean up a machine or find out what agents left behind.
+description: Use when the user asks to free disk space, clean up a machine or find out what agents left behind.
 ---
 
 # Agent cleanup
